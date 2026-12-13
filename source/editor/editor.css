@@ -2,10 +2,13 @@
    Blog editor — page-scoped styles (loaded only on /editor/)
    ============================================================ */
 
+/* 保持主题的居中容器宽度；不要加宽 #board，否则会超出父容器向右溢出 */
 #board {
-  width: min(96vw, 1720px);
-  max-width: none;
-  padding: 18px;
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+  margin-right: 0;
+  padding: 16px 18px;
 }
 
 #board > .container {
@@ -36,8 +39,8 @@
 
 /* ---------- login ---------- */
 .ed-login {
-  max-width: 640px;
-  margin: 1.5rem auto;
+  max-width: none;
+  margin: 1rem 0 1.5rem;
   padding: 1.6rem 1.8rem;
   border: 1px solid var(--ed-border);
   border-radius: 10px;

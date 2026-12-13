@@ -3,6 +3,10 @@
 # 未在此处列出的项均使用主题默认值（npm 包内 _config.yml）
 # ============================================================
 
+# ---------- 站点图标 ----------
+favicon: /img/avatar-icon.png
+apple_touch_icon: /img/apple-touch-icon.png
+
 # ---------- 导航栏 ----------
 navbar:
   blog_title: "Viston's Blog"
