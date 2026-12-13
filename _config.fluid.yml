@@ -1,0 +1,80 @@
+# ============================================================
+# Hexo Theme Fluid 1.9.7 — 站点级覆盖配置
+# 未在此处列出的项均使用主题默认值（npm 包内 _config.yml）
+# ============================================================
+
+# ---------- 导航栏 ----------
+navbar:
+  blog_title: "Viston's Blog"
+  menu:
+    - { key: "home", link: "/", icon: "iconfont icon-home-fill" }
+    - { key: "archive", link: "/archives/", icon: "iconfont icon-archive-fill" }
+    - { key: "tag", link: "/tags/", icon: "iconfont icon-tags-fill" }
+    - { key: "about", link: "/about/", icon: "iconfont icon-user-fill" }
+    - { key: "links", link: "/links/", icon: "iconfont icon-link-fill" }
+
+# ---------- 首页 ----------
+index:
+  slogan:
+    text: "Codes , Trips , Thoughts."
+
+# ---------- 代码块 ----------
+code:
+  highlight:
+    line_number: false
+
+# ---------- 配色（浅色/暗色导航栏均为灰色） ----------
+color:
+  navbar_bg_color: "#919191"
+  navbar_bg_color_dark: "#919191"
+
+# ---------- 页脚 ----------
+footer:
+  content: "\n"
+  statistics:
+    enable: true
+    source: "busuanzi"
+  beian:
+    enable: false
+
+# ---------- 文章 ----------
+post:
+  meta:
+    views:
+      enable: true
+      source: "busuanzi"
+  comments:
+    enable: true
+    type: giscus
+
+# ---------- 评论：Giscus ----------
+giscus:
+  repo: Vistonz/Vistonz.github.io
+  repo-id: R_kgDOMZ7eTA
+  category: Announcements
+  category-id: DIC_kwDOMZ7eTM4DNVnE
+  mapping: pathname
+  reactions-enabled: 1
+  emit-metadata: 0
+  input-position: top
+  lang: zh-CN
+  theme-light: light
+  theme-dark: dark
+
+# ---------- 自定义脚本 ----------
+custom_js: /js/danceline.js
+
+# ---------- 关于页 ----------
+about:
+  name: "Viston"
+  intro: "Inde genus durum sumus"
+  icons:
+    - { class: "iconfont icon-github-fill", link: "https://github.com/Vistonz", tip: "GitHub" }
+    - { class: "iconfont icon-wechat-fill", qrcode: "/img/favicon.png" }
+
+# ---------- 友链页 ----------
+links:
+  items:
+    - { title: "Penny's home", intro: "佩妮友链", link: "http://wpa.qq.com/msgrd?v=3&uin=3261677617&site=qq&menu=yes", avatar: "/img/penny.jpg" }
+    - { title: "Fluid Docs", intro: "主题使用指南", link: "https://hexo.fluid-dev.com/docs/", avatar: "/img/fluid.png" }
+    - { title: "Fluid Repo", intro: "主题 GitHub 仓库", link: "https://github.com/fluid-dev/hexo-theme-fluid", avatar: "/img/fluid.png" }
