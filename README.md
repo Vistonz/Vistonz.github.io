@@ -8,7 +8,7 @@ Hexo 源码仓库。推送到 `main` 后由 GitHub Actions 自动构建并发布
 - 主题：hexo-theme-fluid 1.9.7（npm 安装；站点定制集中在 `_config.fluid.yml`，其余使用主题默认值）
 - 评论：Giscus（基于 GitHub Discussions）
 - 统计：Vercount（Busuanzi 兼容；因不蒜子上游接口故障，用 `source/js/busuanzi.pure.mini.js` 加载器替代）
-- 部署：GitHub Actions（`.github/workflows/pages.yml`）
+- 部署：GitHub Actions（`.github/workflows/pages.yml`，Node 22，见 `.nvmrc`）
 
 ## 常用命令
 
