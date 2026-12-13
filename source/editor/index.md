@@ -27,4 +27,4 @@ layout: page
 
 <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js" integrity="sha384-F/bZzf7p3Joyp5psL90p/p89AZJsndkSoGwRpXcZhleCWhd8SnRuoYo4d0yirjJp" crossorigin="anonymous"></script>
 
-<script defer src="/editor/editor.js?v=20261213b"></script>
+<script defer src="/editor/editor.js?v=20261213c"></script>

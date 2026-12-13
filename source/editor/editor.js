@@ -423,15 +423,27 @@
     setStatus('已载入 ' + slug, 'ok');
   }
 
-  function newPost() {
+  var FALLBACK_TEMPLATE = '<!-- 在这里写正文（本注释不会显示在页面上） -->\n';
+
+  async function loadTemplate() {
+    try {
+      var res = await fetch('/editor/template.txt', { cache: 'no-store' });
+      if (res.ok) return await res.text();
+    } catch (e) { /* fall back to the built-in template */ }
+    return FALLBACK_TEMPLATE;
+  }
+
+  async function newPost() {
     if (busy) return;
+    if (cm && cm.getValue().trim() && !window.confirm('当前内容尚未保存，确定新建文章吗？')) return;
     current = { slug: null, title: '' };
     pendingImages.clear();
     $('#ed-title').value = '';
     $('#ed-slug').value = '';
     $('#ed-date').value = nowInput();
     $('#ed-tags').value = '';
-    cm.setValue('');
+    var template = await loadTemplate();
+    cm.setValue(template.replace(/^\n+/, ''));
     renderPreview();
     markActive(null);
     setStatus('新文章');

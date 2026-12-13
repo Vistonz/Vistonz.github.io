@@ -40,6 +40,7 @@ npm run clean
 - 图片上传到 `source/_posts/<slug>/`
 - 「发布到 main」直接上线；「存为草稿 (PR)」会创建 `draft/<slug>` 分支并自动开 PR
 - 可加载并编辑已有文章
+- 「新建」会加载 `source/editor/template.txt` 中的默认模板（可直接编辑该文件自定义）
 
 令牌权限：`Contents: Read and write`；草稿 PR 另需 `Pull requests: Read and write`。
 令牌默认只保存在当前标签页（sessionStorage），勾选"记住"才写入 localStorage，且只会发送给 `api.github.com`。
