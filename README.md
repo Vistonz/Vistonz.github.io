@@ -32,6 +32,18 @@ npm run clean
 - `_config.yml`：Hexo 站点配置
 - `_config.fluid.yml`：主题覆盖配置
 
+## 在线编辑器
+
+访问 `/editor/`（<https://vistonz.github.io/editor/>），粘贴一个仅授权本仓库的细粒度 GitHub 令牌即可在线写作：
+
+- 实时预览（浏览器端 markdown-it 渲染，复用主题排版与代码高亮；最终效果以 Hexo 构建为准）
+- 图片上传到 `source/_posts/<slug>/`
+- 「发布到 main」直接上线；「存为草稿 (PR)」会创建 `draft/<slug>` 分支并自动开 PR
+- 可加载并编辑已有文章
+
+令牌权限：`Contents: Read and write`；草稿 PR 另需 `Pull requests: Read and write`。
+令牌默认只保存在当前标签页（sessionStorage），勾选"记住"才写入 localStorage，且只会发送给 `api.github.com`。
+
 ## 评论所需设置
 
 Giscus 需要仓库安装 [giscus GitHub App](https://github.com/apps/giscus) 并启用 Discussions
