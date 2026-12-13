@@ -84,5 +84,5 @@ about:
 links:
   items:
     - { title: "Penny's home", intro: "佩妮友链", link: "http://wpa.qq.com/msgrd?v=3&uin=3261677617&site=qq&menu=yes", avatar: "/img/penny.jpg" }
-    - { title: "Fluid Docs", intro: "主题使用指南", link: "https://hexo.fluid-dev.com/docs/", avatar: "/img/fluid.png" }
-    - { title: "Fluid Repo", intro: "主题 GitHub 仓库", link: "https://github.com/fluid-dev/hexo-theme-fluid", avatar: "/img/fluid.png" }
+    - { title: "Opencode goplan", intro: "更新版使用Opencode go的deepseek-flash制作", link: "https://opencode.ai/console/go", avatar: "/img/opencode.png" }
+    - { title: "HLTV", intro: "CS 赛事资讯与数据", link: "https://www.hltv.org", avatar: "/img/hltv.png" }
