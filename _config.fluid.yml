@@ -37,6 +37,10 @@ footer:
   beian:
     enable: false
 
+# ---------- 静态资源前缀（统计脚本改用本地加载器，见 source/js/busuanzi.pure.mini.js） ----------
+static_prefix:
+  busuanzi: /js/
+
 # ---------- 文章 ----------
 post:
   meta:

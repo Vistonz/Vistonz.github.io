@@ -7,7 +7,7 @@ Hexo 源码仓库。推送到 `main` 后由 GitHub Actions 自动构建并发布
 - Hexo 7.3.0
 - 主题：hexo-theme-fluid 1.9.7（npm 安装；站点定制集中在 `_config.fluid.yml`，其余使用主题默认值）
 - 评论：Giscus（基于 GitHub Discussions）
-- 统计：Busuanzi
+- 统计：Vercount（Busuanzi 兼容；因不蒜子上游接口故障，用 `source/js/busuanzi.pure.mini.js` 加载器替代）
 - 部署：GitHub Actions（`.github/workflows/pages.yml`）
 
 ## 常用命令
@@ -28,6 +28,7 @@ npm run clean
 - `source/about|archives|tags|categories|links/`：独立页面
 - `source/img/`：站点图片（头像、横幅、二维码、友链头像）
 - `source/js/danceline.js`：背景粒子特效（通过主题 `custom_js` 引入）
+- `source/js/busuanzi.pure.mini.js`：统计加载器（主题按不蒜子脚本路径引用，实际加载 Vercount）
 - `_config.yml`：Hexo 站点配置
 - `_config.fluid.yml`：主题覆盖配置
 
