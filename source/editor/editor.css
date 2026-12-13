@@ -2,7 +2,16 @@
    Blog editor — page-scoped styles (loaded only on /editor/)
    ============================================================ */
 
-/* 保持主题的居中容器宽度；不要加宽 #board，否则会超出父容器向右溢出 */
+/* 加宽外层容器，但保持水平居中（不要直接加宽 #board，否则会向右溢出） */
+main > .container {
+  width: 100%;
+  max-width: min(94vw, 1680px);
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
 #board {
   width: 100%;
   max-width: 100%;
@@ -66,12 +75,16 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
   font-size: 0.8rem;
   color: var(--ed-muted);
   margin-bottom: 0.6rem;
 }
 
 .ed-field input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 7px 10px;
   border: 1px solid var(--ed-border);
   border-radius: 6px;
@@ -241,7 +254,7 @@
 /* ---------- main ---------- */
 .ed-meta {
   display: grid;
-  grid-template-columns: 2fr 1.1fr 1.3fr 1.2fr;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 1.2fr);
   gap: 10px;
   margin-bottom: 10px;
 }
