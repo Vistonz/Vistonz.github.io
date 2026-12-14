@@ -31,8 +31,10 @@
   var cm = null;
   var md = null;
   var previewEl = null;
-  var listEl = null;
   var statusEl = null;
+  var currentTags = [];
+  var dirty = false;
+  var suppressDirty = false;
   var current = { slug: null, title: '' };
   var pendingImages = new Map(); // filename -> { file, url, branches: Set }
   var previewTimer = null;
@@ -358,53 +360,209 @@
   }
 
   /* ------------------------------------------------------------
-   * post list
+   * tags (chips)
    * ---------------------------------------------------------- */
-  function markActive(slug) {
-    if (!listEl) return;
-    listEl.querySelectorAll('.ed-post').forEach(function (node) {
-      node.classList.toggle('active', node.getAttribute('data-slug') === slug);
+  function renderTags() {
+    var box = $('#ed-tag-box');
+    if (!box) return;
+    var input = $('#ed-tag-input');
+    box.querySelectorAll('.ed-tag').forEach(function (node) { node.remove(); });
+    currentTags.forEach(function (tag) {
+      var chip = el('span', 'ed-tag');
+      chip.appendChild(el('span', 'ed-tag-text', tag));
+      var x = el('button', 'ed-tag-x', '×');
+      x.type = 'button';
+      x.title = '删除标签';
+      x.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        removeTag(tag);
+      });
+      chip.appendChild(x);
+      box.insertBefore(chip, input);
     });
   }
 
-  async function loadPosts() {
-    listEl.innerHTML = '<div class="ed-post" style="cursor:default">加载中…</div>';
+  function addTag(raw) {
+    String(raw).split(/[,，]/).forEach(function (part) {
+      var tag = part.trim();
+      if (tag && currentTags.indexOf(tag) < 0) currentTags.push(tag);
+    });
+    renderTags();
+  }
+
+  function removeTag(tag) {
+    var idx = currentTags.indexOf(tag);
+    if (idx >= 0) currentTags.splice(idx, 1);
+    renderTags();
+    var input = $('#ed-tag-input');
+    if (input) input.focus();
+  }
+
+  function setTags(list) {
+    currentTags = Array.isArray(list) ? list.slice() : (list ? [list] : []);
+    renderTags();
+    var input = $('#ed-tag-input');
+    if (input) input.value = '';
+  }
+
+  function commitTagInput() {
+    var input = $('#ed-tag-input');
+    if (input && input.value.trim()) {
+      addTag(input.value);
+      input.value = '';
+    }
+    return currentTags.slice();
+  }
+
+  function wireTagInput() {
+    var box = $('#ed-tag-box');
+    var input = $('#ed-tag-input');
+    if (!box || !input) return;
+    box.addEventListener('click', function () { input.focus(); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ',' || e.key === '，') {
+        e.preventDefault();
+        addTag(input.value);
+        input.value = '';
+      } else if (e.key === 'Backspace' && !input.value && currentTags.length) {
+        currentTags.pop();
+        renderTags();
+      }
+    });
+    input.addEventListener('input', function () {
+      if (/[,，]$/.test(input.value)) {
+        addTag(input.value);
+        input.value = '';
+      }
+    });
+  }
+
+  /* ------------------------------------------------------------
+   * post index + picker
+   * ---------------------------------------------------------- */
+  function excerptOf(md) {
+    var text = String(md || '');
+    text = text.replace(/```[\s\S]*?```/g, ' ');
+    text = text.replace(/<style[\s\S]*?<\/style>/gi, ' ');
+    text = text.replace(/<[^>]+>/g, ' ');
+    text = text.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ');
+    text = text.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+    text = text.replace(/^#{1,6}\s+/gm, '');
+    text = text.replace(/[*_~`>#|]/g, ' ');
+    text = text.replace(/\s+/g, ' ').trim();
+    return text.length > 150 ? text.slice(0, 150) + '…' : text;
+  }
+
+  async function fetchPostIndex() {
     var items;
     try {
       items = await gh('/repos/' + OWNER + '/' + REPO + '/contents/' + encodePath(POSTS_DIR) + '?ref=main');
     } catch (e) {
-      if (e.status === 404) {
-        items = [];
-      } else {
-        listEl.innerHTML = '<div class="ed-error" style="padding:8px 10px">' + esc(e.message) + '</div>';
-        return;
-      }
+      if (e.status === 404) return [];
+      throw e;
     }
     var files = (items || []).filter(function (item) {
       return item.type === 'file' && /\.md$/i.test(item.name);
     });
-    files.sort(function (a, b) { return a.name.localeCompare(b.name); });
 
-    listEl.innerHTML = '';
-    if (!files.length) {
-      listEl.appendChild(el('div', 'ed-post', '还没有文章'));
-      return;
-    }
-    files.forEach(function (file) {
+    var posts = await Promise.all(files.map(function (file) {
       var slug = file.name.replace(/\.md$/i, '');
-      var button = el('button', 'ed-post', slug);
-      button.type = 'button';
-      button.title = slug;
-      button.setAttribute('data-slug', slug);
-      button.addEventListener('click', function () {
-        openPost(slug).catch(function (e) { setStatus('加载失败：' + e.message, 'error'); });
-      });
-      listEl.appendChild(button);
+      return gh('/repos/' + OWNER + '/' + REPO + '/contents/' +
+        encodePath(POSTS_DIR + '/' + slug + '.md') + '?ref=main')
+        .then(function (data) {
+          var parsed = parseFrontMatter(utf8FromB64(data.content));
+          var meta = parsed.meta;
+          return {
+            slug: slug,
+            title: meta.title || slug,
+            date: meta.date || '',
+            tags: Array.isArray(meta.tags) ? meta.tags : (meta.tags ? [meta.tags] : []),
+            excerpt: excerptOf(parsed.body)
+          };
+        })
+        .catch(function () {
+          return { slug: slug, title: slug, date: '', tags: [], excerpt: '' };
+        });
+    }));
+
+    posts.sort(function (a, b) {
+      return String(b.date).localeCompare(String(a.date)) || a.slug.localeCompare(b.slug);
     });
+    return posts;
+  }
+
+  async function loadPicker() {
+    var grid = $('#ed-picker-grid');
+    if (!grid) return;
+    grid.innerHTML = '<div class="ed-msg">加载中…</div>';
+    try {
+      var posts = await fetchPostIndex();
+      grid.innerHTML = '';
+      if (!posts.length) {
+        grid.appendChild(el('div', 'ed-msg', '还没有文章'));
+        return;
+      }
+      posts.forEach(function (post) {
+        var card = document.createElement('button');
+        card.type = 'button';
+        card.className = 'ed-card';
+        card.appendChild(el('div', 'ed-card-title', post.title));
+        card.appendChild(el('div', 'ed-card-excerpt', post.excerpt || '（无摘要）'));
+        var meta = el('div', 'ed-card-meta');
+        if (post.date) meta.appendChild(el('span', 'ed-card-date', String(post.date).slice(0, 10)));
+        post.tags.forEach(function (tag) {
+          meta.appendChild(el('span', 'ed-card-tag', '#' + tag));
+        });
+        card.appendChild(meta);
+        card.addEventListener('click', function () {
+          openPost(post.slug).catch(function (e) { setStatus('加载失败：' + e.message, 'error'); });
+        });
+        grid.appendChild(card);
+      });
+    } catch (e) {
+      grid.innerHTML = '<div class="ed-msg ed-error">' + esc(e.message) + '</div>';
+    }
+  }
+
+  function showPicker() {
+    var editor = $('#ed-editor');
+    var picker = $('#ed-picker');
+    if (!editor || !picker) return;
+    editor.hidden = true;
+    picker.hidden = false;
+    loadPicker();
+  }
+
+  function showEditor() {
+    var editor = $('#ed-editor');
+    var picker = $('#ed-picker');
+    if (!editor || !picker) return;
+    picker.hidden = true;
+    editor.hidden = false;
+    if (cm) setTimeout(function () { cm.refresh(); }, 0);
+  }
+
+  function setCurrentLabel(text) {
+    var node = $('#ed-current');
+    if (node) node.textContent = text;
+  }
+
+  function setEditorValue(text) {
+    suppressDirty = true;
+    cm.setValue(text);
+    suppressDirty = false;
+    dirty = false;
+  }
+
+  function confirmDiscard() {
+    if (!dirty) return true;
+    return window.confirm('当前内容尚未保存，确定放弃吗？');
   }
 
   async function openPost(slug) {
     if (busy) return;
+    if (!confirmDiscard()) return;
     setStatus('加载 ' + slug + '…');
     var data = await gh('/repos/' + OWNER + '/' + REPO + '/contents/' +
       encodePath(POSTS_DIR + '/' + slug + '.md') + '?ref=main');
@@ -413,13 +571,14 @@
     $('#ed-title').value = parsed.meta.title || slug;
     $('#ed-slug').value = slug;
     $('#ed-date').value = dateToInput(parsed.meta.date) || nowInput();
-    $('#ed-tags').value = Array.isArray(parsed.meta.tags) ? parsed.meta.tags.join(', ') : (parsed.meta.tags || '');
+    setTags(parsed.meta.tags);
 
     pendingImages.clear();
     current = { slug: slug, title: parsed.meta.title || slug };
-    cm.setValue(parsed.body.replace(/^\n+/, ''));
+    setEditorValue(parsed.body.replace(/^\n+/, ''));
     renderPreview();
-    markActive(slug);
+    setCurrentLabel('正在编辑：' + slug);
+    showEditor();
     setStatus('已载入 ' + slug, 'ok');
   }
 
@@ -435,17 +594,18 @@
 
   async function newPost() {
     if (busy) return;
-    if (cm && cm.getValue().trim() && !window.confirm('当前内容尚未保存，确定新建文章吗？')) return;
+    if (!confirmDiscard()) return;
     current = { slug: null, title: '' };
     pendingImages.clear();
     $('#ed-title').value = '';
     $('#ed-slug').value = '';
     $('#ed-date').value = nowInput();
-    $('#ed-tags').value = '';
+    setTags([]);
     var template = await loadTemplate();
-    cm.setValue(template.replace(/^\n+/, ''));
+    setEditorValue(template.replace(/^\n+/, ''));
     renderPreview();
-    markActive(null);
+    setCurrentLabel('新文章');
+    showEditor();
     setStatus('新文章');
     $('#ed-title').focus();
   }
@@ -455,7 +615,7 @@
    * ---------------------------------------------------------- */
   function setBusy(value) {
     busy = value;
-    ['#ed-publish', '#ed-draft', '#ed-reload', '#ed-new'].forEach(function (sel) {
+    ['#ed-publish', '#ed-draft', '#ed-new', '#ed-pick'].forEach(function (sel) {
       var node = $(sel);
       if (node) node.disabled = value;
     });
@@ -502,9 +662,7 @@
     var title = $('#ed-title').value.trim();
     var slug = $('#ed-slug').value.trim().replace(/\.md$/i, '').replace(/^\/+|\/+$/g, '');
     var dateInput = $('#ed-date').value;
-    var tags = $('#ed-tags').value.split(/[,，]/).map(function (s) {
-      return s.trim();
-    }).filter(Boolean);
+    var tags = commitTagInput();
 
     if (!title) return setStatus('请填写标题', 'error');
     if (!slug) return setStatus('请填写 Slug（文件名）', 'error');
@@ -552,6 +710,8 @@
 
       current = { slug: slug, title: title };
       $('#ed-slug').value = slug;
+      dirty = false;
+      setCurrentLabel('正在编辑：' + slug);
 
       if (mode === 'draft') {
         setStatus('草稿已保存', 'ok');
@@ -565,8 +725,6 @@
         setStatus('已发布到 main，约 1 分钟后上线', 'ok');
       }
 
-      await loadPosts();
-      markActive(slug);
     } catch (e) {
       setStatus('保存失败：' + e.message, 'error');
     } finally {
@@ -664,43 +822,58 @@
   function renderApp(userLogin) {
     login = userLogin;
     app.innerHTML =
-      '<div class="ed-shell">' +
-        '<aside class="ed-side">' +
-          '<div class="ed-side-head"><strong>文章</strong><button id="ed-new" class="ed-btn ed-small" type="button">新建</button></div>' +
-          '<div id="ed-post-list" class="ed-post-list"></div>' +
-          '<div class="ed-side-foot"><span id="ed-user">@' + esc(login) + '</span><button id="ed-logout" class="ed-btn ed-small" type="button">断开</button></div>' +
-        '</aside>' +
-        '<section class="ed-main">' +
-          '<div class="ed-meta">' +
-            '<label class="ed-field">标题<input id="ed-title" type="text" placeholder="文章标题"></label>' +
-            '<label class="ed-field">Slug<input id="ed-slug" type="text" placeholder="english-slug"></label>' +
-            '<label class="ed-field">日期<input id="ed-date" type="datetime-local" step="1"></label>' +
-            '<label class="ed-field">标签<input id="ed-tags" type="text" placeholder="Trips, Thoughts"></label>' +
-          '</div>' +
-          '<div class="ed-toolbar">' +
-            '<button class="ed-btn ed-small" data-md="bold" type="button" title="加粗">B</button>' +
-            '<button class="ed-btn ed-small" data-md="italic" type="button" title="斜体">I</button>' +
-            '<button class="ed-btn ed-small" data-md="code" type="button" title="行内代码">&lt;/&gt;</button>' +
-            '<button class="ed-btn ed-small" data-md="link" type="button" title="链接">链接</button>' +
-            '<button class="ed-btn ed-small" data-md="image" type="button" title="上传图片">图片</button>' +
-            '<span id="ed-status" class="ed-status"></span>' +
-          '</div>' +
-          '<input id="ed-image-input" type="file" accept="image/*" multiple hidden>' +
-          '<div class="ed-panes">' +
-            '<div class="ed-pane"><textarea id="ed-source"></textarea></div>' +
-            '<div class="ed-pane"><div id="ed-preview" class="markdown-body ed-preview"></div></div>' +
-          '</div>' +
-          '<div class="ed-actions">' +
-            '<button id="ed-publish" class="ed-btn ed-primary" type="button">发布到 main</button>' +
-            '<button id="ed-draft" class="ed-btn" type="button">存为草稿 (PR)</button>' +
-            '<button id="ed-reload" class="ed-btn" type="button">重新加载列表</button>' +
-          '</div>' +
-        '</section>' +
-      '</div>';
+      '<div class="ed-topbar">' +
+        '<div class="ed-topbar-left">' +
+          '<button id="ed-new" class="ed-btn" type="button">新建文章</button>' +
+          '<button id="ed-pick" class="ed-btn" type="button">选择已有文章</button>' +
+        '</div>' +
+        '<div class="ed-topbar-right">' +
+          '<span id="ed-current" class="ed-current">新文章</span>' +
+          '<span id="ed-user">@' + esc(login) + '</span>' +
+          '<button id="ed-logout" class="ed-btn ed-small" type="button">断开</button>' +
+        '</div>' +
+      '</div>' +
+      '<section id="ed-picker" class="ed-picker" hidden>' +
+        '<div class="ed-picker-head">' +
+          '<button id="ed-picker-back" class="ed-btn ed-small" type="button">← 返回编辑</button>' +
+          '<h2>选择文章</h2>' +
+          '<button id="ed-picker-new" class="ed-btn ed-small" type="button">新建文章</button>' +
+        '</div>' +
+        '<div id="ed-picker-grid" class="ed-picker-grid"></div>' +
+      '</section>' +
+      '<section id="ed-editor" class="ed-editor">' +
+        '<div class="ed-meta">' +
+          '<label class="ed-field">标题<input id="ed-title" type="text" placeholder="文章标题"></label>' +
+          '<label class="ed-field">Slug<input id="ed-slug" type="text" placeholder="english-slug"></label>' +
+          '<label class="ed-field">日期<input id="ed-date" type="datetime-local" step="1"></label>' +
+          '<label class="ed-field">标签' +
+            '<div id="ed-tag-box" class="ed-tag-box">' +
+              '<input id="ed-tag-input" type="text" placeholder="输入标签后回车" autocomplete="off">' +
+            '</div>' +
+          '</label>' +
+        '</div>' +
+        '<div class="ed-toolbar">' +
+          '<button class="ed-btn ed-small" data-md="bold" type="button" title="加粗">B</button>' +
+          '<button class="ed-btn ed-small" data-md="italic" type="button" title="斜体">I</button>' +
+          '<button class="ed-btn ed-small" data-md="code" type="button" title="行内代码">&lt;/&gt;</button>' +
+          '<button class="ed-btn ed-small" data-md="link" type="button" title="链接">链接</button>' +
+          '<button class="ed-btn ed-small" data-md="image" type="button" title="上传图片">图片</button>' +
+          '<span id="ed-status" class="ed-status"></span>' +
+        '</div>' +
+        '<input id="ed-image-input" type="file" accept="image/*" multiple hidden>' +
+        '<div class="ed-panes">' +
+          '<div class="ed-pane"><textarea id="ed-source"></textarea></div>' +
+          '<div class="ed-pane"><div id="ed-preview" class="markdown-body ed-preview"></div></div>' +
+        '</div>' +
+        '<div class="ed-actions">' +
+          '<button id="ed-publish" class="ed-btn ed-primary" type="button">发布到 main</button>' +
+          '<button id="ed-draft" class="ed-btn" type="button">存为草稿 (PR)</button>' +
+        '</div>' +
+      '</section>';
 
-    listEl = $('#ed-post-list');
     statusEl = $('#ed-status');
     previewEl = $('#ed-preview');
+    wireTagInput();
 
     cm = CodeMirror.fromTextArea($('#ed-source'), {
       mode: 'markdown',
@@ -709,7 +882,10 @@
       tabSize: 2,
       indentUnit: 2
     });
-    cm.on('change', schedulePreview);
+    cm.on('change', function () {
+      if (!suppressDirty) dirty = true;
+      schedulePreview();
+    });
 
     createMarkdown();
     applyEditorTheme();
@@ -718,13 +894,13 @@
       colorObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-user-color-scheme'] });
     }
 
-    $('#ed-new').addEventListener('click', newPost);
+    $('#ed-new').addEventListener('click', function () { newPost(); });
+    $('#ed-pick').addEventListener('click', showPicker);
+    $('#ed-picker-back').addEventListener('click', showEditor);
+    $('#ed-picker-new').addEventListener('click', function () { newPost(); });
     $('#ed-logout').addEventListener('click', logout);
     $('#ed-publish').addEventListener('click', function () { save('main'); });
     $('#ed-draft').addEventListener('click', function () { save('draft'); });
-    $('#ed-reload').addEventListener('click', function () {
-      loadPosts().catch(function (e) { setStatus(e.message, 'error'); });
-    });
     $('#ed-image-input').addEventListener('change', function (e) {
       onImagesChosen(e.target.files);
       e.target.value = '';
@@ -735,8 +911,8 @@
       });
     });
 
+    setTags([]);
     newPost();
-    loadPosts().catch(function (e) { setStatus(e.message, 'error'); });
   }
 
   /* ------------------------------------------------------------

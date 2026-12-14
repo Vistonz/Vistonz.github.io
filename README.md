@@ -39,7 +39,8 @@ npm run clean
 - 实时预览（浏览器端 markdown-it 渲染，复用主题排版与代码高亮；最终效果以 Hexo 构建为准）
 - 图片上传到 `source/_posts/<slug>/`
 - 「发布到 main」直接上线；「存为草稿 (PR)」会创建 `draft/<slug>` 分支并自动开 PR
-- 可加载并编辑已有文章
+- 默认进入新建文章；顶部「选择已有文章」打开卡片式文章选择页（标题/摘要/日期/标签）
+- 标签使用 chip 输入：输入后回车固化，点 × 删除
 - 「新建」会加载 `source/editor/template.txt` 中的默认模板（可直接编辑该文件自定义）
 
 令牌权限：`Contents: Read and write`；草稿 PR 另需 `Pull requests: Read and write`。
