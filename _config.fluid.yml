@@ -51,6 +51,8 @@ post:
     views:
       enable: true
       source: "busuanzi"
+  prev_next:
+    enable: false
   comments:
     enable: true
     type: giscus

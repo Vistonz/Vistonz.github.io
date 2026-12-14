@@ -59,6 +59,9 @@ prismjs:
 marked:
   postAsset: true
 
+# 首页展示：只有带有此标签的文章才会出现在首页（留空 = 展示全部文章）
+featured_tag: 'Home'
+
 # Home page setting
 index_generator:
   path: ''
