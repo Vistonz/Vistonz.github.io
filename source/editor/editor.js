@@ -525,22 +525,44 @@
     }
   }
 
+  // 切换视图时保持滚动位置：记录顶栏在视口中的位置，切换后把它挪回原位。
+  // 同时给选择页设置至少与编辑器同高的最小高度，避免隐藏编辑器后页面瞬间变短、
+  // 导致浏览器把滚动位置钳制回顶部。
+  function scrollAnchorTop() {
+    var anchor = $('.ed-topbar');
+    return anchor ? anchor.getBoundingClientRect().top : null;
+  }
+
+  function keepAnchorTop(beforeTop) {
+    if (beforeTop == null) return;
+    var anchor = $('.ed-topbar');
+    if (!anchor) return;
+    window.scrollBy(0, anchor.getBoundingClientRect().top - beforeTop);
+  }
+
   function showPicker() {
     var editor = $('#ed-editor');
     var picker = $('#ed-picker');
     if (!editor || !picker) return;
+    var beforeTop = scrollAnchorTop();
+    var editorHeight = editor.offsetHeight;
     editor.hidden = true;
     picker.hidden = false;
-    loadPicker();
+    picker.style.minHeight = editorHeight + 'px';
+    keepAnchorTop(beforeTop);
+    loadPicker().then(function () { keepAnchorTop(beforeTop); });
   }
 
   function showEditor() {
     var editor = $('#ed-editor');
     var picker = $('#ed-picker');
     if (!editor || !picker) return;
+    var beforeTop = scrollAnchorTop();
+    picker.style.minHeight = '';
     picker.hidden = true;
     editor.hidden = false;
     if (cm) setTimeout(function () { cm.refresh(); }, 0);
+    keepAnchorTop(beforeTop);
   }
 
   function setCurrentLabel(text) {
