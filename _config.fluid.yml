@@ -19,6 +19,7 @@ navbar:
 
 # ---------- 首页 ----------
 index:
+  banner_img: /img/banner-2024.png
   slogan:
     text: "Codes , Trips , Thoughts."
 
@@ -47,6 +48,7 @@ static_prefix:
 
 # ---------- 文章 ----------
 post:
+  banner_img: /img/banner-2024.png
   meta:
     views:
       enable: true
@@ -76,6 +78,7 @@ custom_js: /js/danceline.js
 
 # ---------- 关于页 ----------
 about:
+  banner_img: /img/banner-2024.png
   name: "Viston"
   intro: "Inde genus durum sumus"
   icons:
@@ -84,7 +87,24 @@ about:
 
 # ---------- 友链页 ----------
 links:
+  banner_img: /img/banner-2024.png
   items:
     - { title: "Penny's home", intro: "佩妮友链", link: "http://wpa.qq.com/msgrd?v=3&uin=3261677617&site=qq&menu=yes", avatar: "/img/penny.jpg" }
     - { title: "Opencode goplan", intro: "更新版使用Opencode go的deepseek-flash制作", link: "https://opencode.ai/console/go", avatar: "/img/opencode.png" }
     - { title: "HLTV", intro: "CS 赛事资讯与数据", link: "https://www.hltv.org", avatar: "/img/hltv.png" }
+
+# ---------- 其余页面横幅（统一使用 2024-2026 版本图片的新 URL，避免旧缓存） ----------
+archive:
+  banner_img: /img/banner-2024.png
+
+category:
+  banner_img: /img/banner-2024.png
+
+tag:
+  banner_img: /img/banner-2024.png
+
+page:
+  banner_img: /img/banner-2024.png
+
+page404:
+  banner_img: /img/banner-2024.png
