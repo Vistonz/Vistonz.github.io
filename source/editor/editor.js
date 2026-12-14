@@ -37,6 +37,8 @@
   var suppressDirty = false;
   var current = { slug: null, title: '' };
   var pendingImages = new Map(); // filename -> { file, url, branches: Set }
+  var pendingBanner = null; // { file, name, branches: Set } — 顶部图片（banner_img）
+  var extraMeta = {};       // 未在表单中展示的 front-matter 字段，保存时原样写回
   var previewTimer = null;
   var busy = false;
   var colorObserver = null;
@@ -227,6 +229,14 @@
 
   function yamlStr(value) { return JSON.stringify(String(value)); }
 
+  function yamlScalar(value) {
+    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+    if (value && typeof value === 'object') return JSON.stringify(value);
+    var s = String(value);
+    if (/^-?\d+(\.\d+)?$/.test(s) || /^(true|false)$/.test(s)) return s;
+    return JSON.stringify(s);
+  }
+
   function buildFrontMatter(meta) {
     var out = '---\n';
     out += 'title: ' + yamlStr(meta.title) + '\n';
@@ -236,8 +246,31 @@
       out += 'tags:\n';
       meta.tags.forEach(function (tag) { out += '  - ' + yamlStr(tag) + '\n'; });
     }
+    if (meta.banner_img) out += 'banner_img: ' + yamlStr(meta.banner_img) + '\n';
+    var extra = meta.extra || {};
+    Object.keys(extra).forEach(function (key) {
+      if (key === 'title' || key === 'date' || key === 'updated' || key === 'tags' || key === 'banner_img') return;
+      var value = extra[key];
+      if (Array.isArray(value)) {
+        if (!value.length) return;
+        out += key + ':\n';
+        value.forEach(function (item) { out += '  - ' + yamlStr(item) + '\n'; });
+      } else {
+        out += key + ': ' + yamlScalar(value) + '\n';
+      }
+    });
     out += '---\n\n';
     return out;
+  }
+
+  function pickExtraMeta(meta) {
+    var extra = {};
+    Object.keys(meta || {}).forEach(function (key) {
+      if (key !== 'title' && key !== 'date' && key !== 'updated' && key !== 'tags' && key !== 'banner_img') {
+        extra[key] = meta[key];
+      }
+    });
+    return extra;
   }
 
   /* ------------------------------------------------------------
@@ -594,6 +627,10 @@
     $('#ed-slug').value = slug;
     $('#ed-date').value = dateToInput(parsed.meta.date) || nowInput();
     setTags(parsed.meta.tags);
+    $('#ed-banner').value = parsed.meta.banner_img || '';
+    $('#ed-banner').placeholder = '/img/xxx.png 或 https://…（留空用默认横幅）';
+    pendingBanner = null;
+    extraMeta = pickExtraMeta(parsed.meta);
 
     pendingImages.clear();
     current = { slug: slug, title: parsed.meta.title || slug };
@@ -623,6 +660,10 @@
     $('#ed-slug').value = '';
     $('#ed-date').value = nowInput();
     setTags([]);
+    $('#ed-banner').value = '';
+    $('#ed-banner').placeholder = '/img/xxx.png 或 https://…（留空用默认横幅）';
+    pendingBanner = null;
+    extraMeta = {};
     var template = await loadTemplate();
     setEditorValue(template.replace(/^\n+/, ''));
     renderPreview();
@@ -696,8 +737,15 @@
     var date = dateInput.replace('T', ' ');
     if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(date)) date += ':00';
     var updated = nowInput().replace('T', ' ');
-    var content = buildFrontMatter({ title: title, date: date, updated: updated, tags: tags }) +
-      cm.getValue().replace(/^\n+/, '');
+    var bannerValue = $('#ed-banner').value.trim();
+    if (pendingBanner) {
+      var dp = date.slice(0, 10).split('-');
+      bannerValue = '/' + dp[0] + '/' + dp[1] + '/' + dp[2] + '/' + slug + '/' + pendingBanner.name;
+    }
+    var content = buildFrontMatter({
+      title: title, date: date, updated: updated, tags: tags,
+      banner_img: bannerValue, extra: extraMeta
+    }) + cm.getValue().replace(/^\n+/, '');
     var branch = mode === 'draft' ? 'draft/' + slug : 'main';
 
     setBusy(true);
@@ -718,6 +766,14 @@
         item.branches.add(branch);
       }
 
+      if (pendingBanner && !pendingBanner.branches.has(branch)) {
+        setStatus('上传顶部图片 ' + pendingBanner.name + ' …');
+        var bPath = POSTS_DIR + '/' + slug + '/' + pendingBanner.name;
+        var bSha = await getSha(branch, bPath);
+        await putFile(branch, bPath, await fileToBase64(pendingBanner.file), 'assets: upload banner ' + pendingBanner.name, bSha);
+        pendingBanner.branches.add(branch);
+      }
+
       setStatus(mode === 'draft' ? '提交草稿…' : '提交文章…');
       var mdPath = POSTS_DIR + '/' + slug + '.md';
       var mdSha = await getSha(branch, mdPath);
@@ -732,6 +788,9 @@
 
       current = { slug: slug, title: title };
       $('#ed-slug').value = slug;
+      $('#ed-banner').value = bannerValue;
+      $('#ed-banner').placeholder = '/img/xxx.png 或 https://…（留空用默认横幅）';
+      pendingBanner = null;
       dirty = false;
       setCurrentLabel('正在编辑：' + slug);
 
@@ -873,6 +932,13 @@
               '<input id="ed-tag-input" type="text" placeholder="输入标签后回车" autocomplete="off">' +
             '</div>' +
           '</label>' +
+          '<label class="ed-field ed-field-wide">顶部图片' +
+            '<div class="ed-banner-row">' +
+              '<input id="ed-banner" type="text" placeholder="/img/xxx.png 或 https://…（留空用默认横幅）">' +
+              '<button id="ed-banner-btn" class="ed-btn ed-small" type="button">上传</button>' +
+              '<input id="ed-banner-file" type="file" accept="image/*" hidden>' +
+            '</div>' +
+          '</label>' +
         '</div>' +
         '<div class="ed-toolbar">' +
           '<button class="ed-btn ed-small" data-md="bold" type="button" title="加粗">B</button>' +
@@ -926,6 +992,25 @@
     $('#ed-image-input').addEventListener('change', function (e) {
       onImagesChosen(e.target.files);
       e.target.value = '';
+    });
+    $('#ed-banner-btn').addEventListener('click', function () { $('#ed-banner-file').click(); });
+    $('#ed-banner-file').addEventListener('change', function (e) {
+      var file = e.target.files && e.target.files[0];
+      if (file) {
+        if (file.size > 20 * 1024 * 1024) {
+          setStatus('顶部图片超过 20MB', 'error');
+        } else {
+          pendingBanner = { file: file, name: sanitizeFileName(file.name), branches: new Set() };
+          $('#ed-banner').value = '';
+          $('#ed-banner').placeholder = '待上传：' + pendingBanner.name;
+          setStatus('已选择顶部图片：' + pendingBanner.name + '（保存时上传）');
+        }
+      }
+      e.target.value = '';
+    });
+    $('#ed-banner').addEventListener('input', function () {
+      pendingBanner = null;
+      $('#ed-banner').placeholder = '/img/xxx.png 或 https://…（留空用默认横幅）';
     });
     document.querySelectorAll('[data-md]').forEach(function (button) {
       button.addEventListener('click', function () {

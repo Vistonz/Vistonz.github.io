@@ -41,6 +41,8 @@ npm run clean
 - 「发布到 main」直接上线；「存为草稿 (PR)」会创建 `draft/<slug>` 分支并自动开 PR
 - 默认进入新建文章；顶部「选择已有文章」打开卡片式文章选择页（标题/摘要/日期/标签）
 - 标签使用 chip 输入：输入后回车固化，点 × 删除
+- 顶部图片（`banner_img`）：可填图片 URL，或点「上传」存进文章资源目录；留空则用全站默认横幅
+- 表单未展示的其他 front-matter 字段（如 `index_img`、`sticky`）保存时原样保留
 - 「新建」会加载 `source/editor/template.txt` 中的默认模板（可直接编辑该文件自定义）
 
 令牌权限：`Contents: Read and write`；草稿 PR 另需 `Pull requests: Read and write`。
