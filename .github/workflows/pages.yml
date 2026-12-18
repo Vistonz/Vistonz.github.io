@@ -17,9 +17,19 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      HAS_PRIVATE_REPO_KEY: ${{ secrets.PRIVATE_REPO_DEPLOY_KEY != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+      - name: Checkout private posts
+        if: env.HAS_PRIVATE_REPO_KEY == 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: Vistonz/blog-private
+          ssh-key: ${{ secrets.PRIVATE_REPO_DEPLOY_KEY }}
+          path: private-blog
+          persist-credentials: false
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
@@ -27,10 +37,14 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm ci
+      - name: Import private posts
+        if: env.HAS_PRIVATE_REPO_KEY == 'true'
+        run: node tools/import-private-posts.js private-blog/source/_posts
       - name: Generate site
         env:
           TZ: Asia/Shanghai
-        run: npx hexo generate
+          PRIVATE_BLOG_PASSWORD: ${{ secrets.PRIVATE_BLOG_PASSWORD }}
+        run: npm run build
       - name: Configure Pages
         uses: actions/configure-pages@v6
       - name: Upload artifact

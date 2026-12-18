@@ -52,3 +52,17 @@ npm run clean
 
 Giscus 需要仓库安装 [giscus GitHub App](https://github.com/apps/giscus) 并启用 Discussions
 （当前使用 `Announcements` 分类，配置见 `_config.fluid.yml` 的 `giscus` 段）。
+
+## 私密博客（暗面）
+
+- 私密文章源稿放在**私有仓库** `Vistonz/blog-private` 的 `source/_posts/`（图片放同名目录）
+- 构建时 Actions 用 Deploy Key（Secret `PRIVATE_REPO_DEPLOY_KEY`）拉取私有仓库，
+  `tools/import-private-posts.js` 自动补齐 `private: true` / `hide: true` / `comment: false` /
+  `permalink: "dark/<slug>/"`
+- 正文与标题在构建时用全局口令 `PRIVATE_BLOG_PASSWORD`（Actions Secret）做 AES-256-GCM 加密；
+  页面只有密文，输入口令后在浏览器端解密（`source/js/dark-unlock.js`）
+- 入口：导航栏「暗面」→ `/dark/`；解锁后显示私密文章列表，同一标签页内记住解密密钥（sessionStorage）
+- 私密文章不会出现在首页、归档、标签云、标签页和 `local-search.xml` 中
+- 配置口令：`gh secret set PRIVATE_BLOG_PASSWORD -R Vistonz/Vistonz.github.io`
+- 注意：存在私密文章但未设置 `PRIVATE_BLOG_PASSWORD` 时构建会失败（避免明文泄漏）；
+  私密文章的图片会随站点发布（路径不可枚举，但知道确切路径可直接访问）

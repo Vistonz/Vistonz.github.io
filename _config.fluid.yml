@@ -16,6 +16,7 @@ navbar:
     - { key: "tag", link: "/tags/", icon: "iconfont icon-tags-fill" }
     - { key: "about", link: "/about/", icon: "iconfont icon-user-fill" }
     - { key: "links", link: "/links/", icon: "iconfont icon-link-fill" }
+    - { key: "dark", name: "暗面", link: "/dark/", icon: "iconfont icon-dark" }
 
 # ---------- 首页 ----------
 index:

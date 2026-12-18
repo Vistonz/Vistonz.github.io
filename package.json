@@ -4,7 +4,7 @@
   "private": true,
   "description": "Viston's Blog - Hexo source",
   "scripts": {
-    "build": "TZ=Asia/Shanghai hexo generate",
+    "build": "hexo clean && TZ=Asia/Shanghai hexo generate",
     "clean": "hexo clean",
     "server": "TZ=Asia/Shanghai hexo server"
   },
