@@ -7,7 +7,7 @@ layout: page
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/material-darker.min.css" integrity="sha384-eZTPTN0EvJdn23s24UDYJmUM2T7C2ZFa3qFLypeBruJv8mZeTusKUAO/j5zPAQ6l" crossorigin="anonymous">
 
-<link rel="stylesheet" href="/editor/editor.css?v=20261214b">
+<link rel="stylesheet" href="/editor/editor.css?v=20261218a">
 
 <div id="editor-app" class="editor-app">
   <div class="ed-loading">编辑器加载中…</div>
@@ -27,4 +27,4 @@ layout: page
 
 <script defer src="https://cdn.jsdelivr.net/gh/highlightjs/cdn-release@11.9.0/build/highlight.min.js" integrity="sha384-F/bZzf7p3Joyp5psL90p/p89AZJsndkSoGwRpXcZhleCWhd8SnRuoYo4d0yirjJp" crossorigin="anonymous"></script>
 
-<script defer src="/editor/editor.js?v=20261214c"></script>
+<script defer src="/editor/editor.js?v=20261218a"></script>

@@ -12,9 +12,24 @@
   'use strict';
 
   var OWNER = 'Vistonz';
-  var REPO = 'Vistonz.github.io';
+  var PUBLIC_REPO = 'Vistonz.github.io';
+  var PRIVATE_REPO = 'blog-private';
+  var REPOS = {
+    public: {
+      key: 'public',
+      repo: PUBLIC_REPO,
+      label: '公开',
+      rawBase: 'https://raw.githubusercontent.com/' + OWNER + '/' + PUBLIC_REPO + '/main/'
+    },
+    private: {
+      key: 'private',
+      repo: PRIVATE_REPO,
+      label: '暗面',
+      rawBase: ''
+    }
+  };
+  var activeRepo = 'public';
   var API = 'https://api.github.com';
-  var RAW = 'https://raw.githubusercontent.com/' + OWNER + '/' + REPO + '/main/';
   var POSTS_DIR = 'source/_posts';
   var TOKEN_KEY = 'viston-editor-token';
 
@@ -42,6 +57,12 @@
   var previewTimer = null;
   var busy = false;
   var colorObserver = null;
+  var privateImageCache = new Map();   // repo:slug:name -> objectURL
+  var privateImagePending = new Map(); // repo:slug:name -> Promise<objectURL>
+
+  function repoCfg() { return REPOS[activeRepo]; }
+  function repoPath() { return '/repos/' + OWNER + '/' + repoCfg().repo; }
+  function isPrivateRepo() { return activeRepo === 'private'; }
 
   /* ------------------------------------------------------------
    * small helpers
@@ -148,7 +169,7 @@
 
   async function getSha(branch, path) {
     try {
-      var data = await gh('/repos/' + OWNER + '/' + REPO + '/contents/' +
+      var data = await gh(repoPath() + '/contents/' +
         encodePath(path) + '?ref=' + encodeURIComponent(branch));
       return data && data.sha ? data.sha : null;
     } catch (e) {
@@ -160,7 +181,7 @@
   async function putFile(branch, path, contentB64, message, sha) {
     var body = { message: message, content: contentB64, branch: branch };
     if (sha) body.sha = sha;
-    return gh('/repos/' + OWNER + '/' + REPO + '/contents/' + encodePath(path), {
+    return gh(repoPath() + '/contents/' + encodePath(path), {
       method: 'PUT',
       body: JSON.stringify(body)
     });
@@ -316,11 +337,53 @@
         img.src = pending.url;
         return;
       }
-      // Existing post: load the asset from the published site.
+      // Existing post: public repo uses raw.githubusercontent.com;
+      // private repo needs an authenticated Contents API fetch.
       if (current.slug) {
-        img.src = RAW + POSTS_DIR + '/' + encodeURIComponent(current.slug) + '/' + encodeURIComponent(name);
+        if (isPrivateRepo()) {
+          loadPrivateImage(current.slug, name, img);
+        } else {
+          img.src = repoCfg().rawBase + POSTS_DIR + '/' + encodeURIComponent(current.slug) + '/' + encodeURIComponent(name);
+        }
       }
     });
+  }
+
+  function loadPrivateImage(slug, name, img) {
+    var repoName = repoCfg().repo;
+    var key = repoName + ':' + slug + ':' + name;
+    var cached = privateImageCache.get(key);
+    if (cached) {
+      img.src = cached;
+      return;
+    }
+    var pending = privateImagePending.get(key);
+    if (pending) {
+      pending.then(function (url) { img.src = url; }).catch(function () { /* ignore */ });
+      return;
+    }
+    var url = '/repos/' + OWNER + '/' + repoName + '/contents/' +
+      encodePath(POSTS_DIR + '/' + slug + '/' + name) + '?ref=main';
+    var promise = fetch(API + url, {
+      headers: {
+        'Authorization': 'Bearer ' + token,
+        'Accept': 'application/vnd.github.raw',
+        'X-GitHub-Api-Version': '2022-11-28'
+      }
+    }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.blob();
+    }).then(function (blob) {
+      var objUrl = URL.createObjectURL(blob);
+      privateImageCache.set(key, objUrl);
+      privateImagePending.delete(key);
+      return objUrl;
+    }).catch(function (err) {
+      privateImagePending.delete(key);
+      throw err;
+    });
+    privateImagePending.set(key, promise);
+    promise.then(function (u) { img.src = u; }).catch(function () { /* ignore */ });
   }
 
   function schedulePreview() {
@@ -490,9 +553,19 @@
   async function fetchPostIndex() {
     var items;
     try {
-      items = await gh('/repos/' + OWNER + '/' + REPO + '/contents/' + encodePath(POSTS_DIR) + '?ref=main');
+      items = await gh(repoPath() + '/contents/' + encodePath(POSTS_DIR) + '?ref=main');
     } catch (e) {
-      if (e.status === 404) return [];
+      if (e.status === 404) {
+        if (isPrivateRepo()) {
+          try {
+            await gh('/repos/' + OWNER + '/' + PRIVATE_REPO);
+            return [];
+          } catch (e2) {
+            throw new Error('无法访问私有仓库 ' + OWNER + '/' + PRIVATE_REPO + '：请确认令牌已授权该仓库（Contents 读写）');
+          }
+        }
+        return [];
+      }
       throw e;
     }
     var files = (items || []).filter(function (item) {
@@ -501,7 +574,7 @@
 
     var posts = await Promise.all(files.map(function (file) {
       var slug = file.name.replace(/\.md$/i, '');
-      return gh('/repos/' + OWNER + '/' + REPO + '/contents/' +
+      return gh(repoPath() + '/contents/' +
         encodePath(POSTS_DIR + '/' + slug + '.md') + '?ref=main')
         .then(function (data) {
           var parsed = parseFrontMatter(utf8FromB64(data.content));
@@ -619,7 +692,7 @@
     if (busy) return;
     if (!confirmDiscard()) return;
     setStatus('加载 ' + slug + '…');
-    var data = await gh('/repos/' + OWNER + '/' + REPO + '/contents/' +
+    var data = await gh(repoPath() + '/contents/' +
       encodePath(POSTS_DIR + '/' + slug + '.md') + '?ref=main');
     var parsed = parseFrontMatter(utf8FromB64(data.content));
 
@@ -686,14 +759,14 @@
 
   async function ensureBranch(branch) {
     try {
-      await gh('/repos/' + OWNER + '/' + REPO + '/git/ref/heads/' + encodeURIComponent(branch));
+      await gh(repoPath() + '/git/ref/heads/' + encodeURIComponent(branch));
       return;
     } catch (e) {
       if (e.status !== 404) throw e;
     }
-    var mainRef = await gh('/repos/' + OWNER + '/' + REPO + '/git/ref/heads/main');
+    var mainRef = await gh(repoPath() + '/git/ref/heads/main');
     try {
-      await gh('/repos/' + OWNER + '/' + REPO + '/git/refs', {
+      await gh(repoPath() + '/git/refs', {
         method: 'POST',
         body: JSON.stringify({ ref: 'refs/heads/' + branch, sha: mainRef.object.sha })
       });
@@ -704,10 +777,10 @@
 
   async function openPullRequest(branch, title) {
     var head = OWNER + ':' + branch;
-    var pulls = await gh('/repos/' + OWNER + '/' + REPO + '/pulls?state=open&base=main&head=' +
+    var pulls = await gh(repoPath() + '/pulls?state=open&base=main&head=' +
       encodeURIComponent(head));
     if (Array.isArray(pulls) && pulls.length) return pulls[0].html_url;
-    var pr = await gh('/repos/' + OWNER + '/' + REPO + '/pulls', {
+    var pr = await gh(repoPath() + '/pulls', {
       method: 'POST',
       body: JSON.stringify({
         title: 'Draft: ' + title,
@@ -717,6 +790,18 @@
       })
     });
     return pr.html_url;
+  }
+
+  async function triggerPublicDeploy() {
+    try {
+      await gh('/repos/' + OWNER + '/' + PUBLIC_REPO + '/actions/workflows/pages.yml/dispatches', {
+        method: 'POST',
+        body: JSON.stringify({ ref: 'main' })
+      });
+      return true;
+    } catch (e) {
+      return false;
+    }
   }
 
   async function save(mode) {
@@ -739,8 +824,12 @@
     var updated = nowInput().replace('T', ' ');
     var bannerValue = $('#ed-banner').value.trim();
     if (pendingBanner) {
-      var dp = date.slice(0, 10).split('-');
-      bannerValue = '/' + dp[0] + '/' + dp[1] + '/' + dp[2] + '/' + slug + '/' + pendingBanner.name;
+      if (isPrivateRepo()) {
+        bannerValue = '/dark/' + slug + '/' + pendingBanner.name;
+      } else {
+        var dp = date.slice(0, 10).split('-');
+        bannerValue = '/' + dp[0] + '/' + dp[1] + '/' + dp[2] + '/' + slug + '/' + pendingBanner.name;
+      }
     }
     var content = buildFrontMatter({
       title: title, date: date, updated: updated, tags: tags,
@@ -801,6 +890,13 @@
           if (prUrl) appendStatusLink(prUrl);
         } catch (prErr) {
           setStatus('草稿已保存，但 PR 创建失败：' + prErr.message, 'error');
+        }
+      } else if (isPrivateRepo()) {
+        var dispatched = await triggerPublicDeploy();
+        if (dispatched) {
+          setStatus('已保存到暗面仓库，已触发部署（约 1 分钟后上线）', 'ok');
+        } else {
+          setStatus('已保存到暗面仓库（未能自动触发部署，请到公开仓库 Actions 手动 Run workflow）', 'ok');
         }
       } else {
         setStatus('已发布到 main，约 1 分钟后上线', 'ok');
@@ -874,11 +970,11 @@
     app.innerHTML =
       '<div class="ed-login">' +
         '<h2>博客编辑器</h2>' +
-        '<p class="ed-hint">连接仓库 <code>' + OWNER + '/' + REPO + '</code>，在浏览器里写文章、实时预览并发布。</p>' +
+        '<p class="ed-hint">连接 <code>' + OWNER + '/' + PUBLIC_REPO + '</code>（公开）与 <code>' + OWNER + '/' + PRIVATE_REPO + '</code>（暗面），在浏览器里写文章、实时预览并发布。</p>' +
         '<ol class="ed-hint">' +
           '<li>打开 GitHub → Settings → Developer settings → <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Fine-grained personal access tokens</a></li>' +
-          '<li>Repository access 只选择 <code>' + REPO + '</code></li>' +
-          '<li>Permissions：<code>Contents: Read and write</code>；如需草稿 PR，再加 <code>Pull requests: Read and write</code></li>' +
+          '<li>Repository access 同时选择 <code>' + PUBLIC_REPO + '</code> 和 <code>' + PRIVATE_REPO + '</code></li>' +
+          '<li>Permissions：<code>Contents: Read and write</code>；草稿 PR 再加 <code>Pull requests: Read and write</code>；可选 <code>Actions: Read and write</code>（暗面保存后自动触发部署）</li>' +
           '<li>生成令牌（<code>github_pat_…</code>）并粘贴到下方</li>' +
         '</ol>' +
         '<label class="ed-field">GitHub 令牌' +
@@ -900,11 +996,35 @@
     if (message) setTimeout(function () { $('#ed-token').focus(); }, 50);
   }
 
+  function updateModeUi() {
+    var pub = $('#ed-mode-public');
+    var prv = $('#ed-mode-private');
+    if (pub) pub.classList.toggle('active', !isPrivateRepo());
+    if (prv) prv.classList.toggle('active', isPrivateRepo());
+    var publishBtn = $('#ed-publish');
+    if (publishBtn) publishBtn.textContent = isPrivateRepo() ? '保存到暗面仓库 (main)' : '发布到 main';
+  }
+
+  function switchRepo(key) {
+    if (busy || key === activeRepo || !REPOS[key]) return;
+    if (!confirmDiscard()) return;
+    activeRepo = key;
+    dirty = false;
+    pendingImages.clear();
+    pendingBanner = null;
+    updateModeUi();
+    newPost();
+  }
+
   function renderApp(userLogin) {
     login = userLogin;
     app.innerHTML =
       '<div class="ed-topbar">' +
         '<div class="ed-topbar-left">' +
+          '<div class="ed-mode" role="group" aria-label="文章仓库">' +
+            '<button id="ed-mode-public" class="ed-mode-btn active" type="button" title="公开博客 Vistonz.github.io">公开</button>' +
+            '<button id="ed-mode-private" class="ed-mode-btn" type="button" title="私密博客 blog-private">暗面</button>' +
+          '</div>' +
           '<button id="ed-new" class="ed-btn" type="button">新建文章</button>' +
           '<button id="ed-pick" class="ed-btn" type="button">选择已有文章</button>' +
         '</div>' +
@@ -982,6 +1102,8 @@
       colorObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-user-color-scheme'] });
     }
 
+    $('#ed-mode-public').addEventListener('click', function () { switchRepo('public'); });
+    $('#ed-mode-private').addEventListener('click', function () { switchRepo('private'); });
     $('#ed-new').addEventListener('click', function () { newPost(); });
     $('#ed-pick').addEventListener('click', showPicker);
     $('#ed-picker-back').addEventListener('click', showEditor);
@@ -1019,6 +1141,7 @@
     });
 
     setTags([]);
+    updateModeUi();
     newPost();
   }
 

@@ -43,6 +43,8 @@ npm run clean
 - 标签使用 chip 输入：输入后回车固化，点 × 删除
 - 顶部图片（`banner_img`）：可填图片 URL，或点「上传」存进文章资源目录；留空则用全站默认横幅
 - 表单未展示的其他 front-matter 字段（如 `index_img`、`sticky`）保存时原样保留
+- 顶栏「公开 / 暗面」切换仓库：暗面模式读写私有仓库 `Vistonz/blog-private`（文章与图片都上传到私有仓库）；保存到暗面 main 后会尝试自动触发公开仓库部署（需令牌有 Actions 读写权限，否则手动 Run workflow）
+- 令牌需同时授权 `Vistonz/Vistonz.github.io` 与 `Vistonz/blog-private` 两个仓库（Contents 读写；草稿 PR 需 Pull requests 读写；Actions 读写为可选）
 - 「新建」会加载 `source/editor/template.txt` 中的默认模板（可直接编辑该文件自定义）
 
 令牌权限：`Contents: Read and write`；草稿 PR 另需 `Pull requests: Read and write`。
